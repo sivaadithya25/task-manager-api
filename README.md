@@ -22,7 +22,6 @@ Node.js, Express.js, PostgreSQL, `pg`, bcryptjs, jsonwebtoken, dotenv, express-v
 
 - Node.js 18+
 - PostgreSQL 13+
-- A PostgreSQL user permitted to create the `taskmanager` database
 
 If PostgreSQL is not installed, install PostgreSQL Server, pgAdmin 4, and Command Line Tools from the [official Windows installer page](https://www.postgresql.org/download/windows/). Use port `5432` unless your local installation requires another port.
 
@@ -31,11 +30,12 @@ If PostgreSQL is not installed, install PostgreSQL Server, pgAdmin 4, and Comman
 ```powershell
 cd task-manager-api
 npm install
-psql -U postgres -f database/schema.sql
+psql -U postgres -c "CREATE DATABASE taskmanager;"
+psql -U postgres -d taskmanager -f database/schema.sql
 Copy-Item .env.example .env
 ```
 
-The schema creates `taskmanager` if it does not exist and uses `IF NOT EXISTS` for its tables and index, so rerunning it does not delete existing data. Edit `.env` and set your real local PostgreSQL password and a long random `JWT_SECRET`. Do not commit `.env`.
+The schema creates tables and an index with `IF NOT EXISTS` in the database to which `psql` connects. It does not create, drop, or switch databases, making it suitable for managed databases where database-creation privileges are restricted. Edit `.env` with local database settings and a long random `JWT_SECRET`. Do not commit `.env`.
 
 ## Running
 
@@ -49,7 +49,40 @@ npm test
 
 The default server URL is `http://localhost:5000`. Startup succeeds only after PostgreSQL connectivity is verified.
 
+By default, development CORS permits `http://localhost:3000` and `http://localhost:5173`. The `.env.example` sets `CORS_ORIGIN` to Vite's `http://localhost:5173`; change it if your local frontend uses another origin. In production, set `CLIENT_URL` or a comma-separated `CORS_ORIGIN` list to the exact deployed frontend origins. Production does not fall back to development origins.
+
 `npm test` runs the repeatable database-independent checks. PostgreSQL integration and full CRUD verification are pending until PostgreSQL is installed and configured. The database-independent validation completed so far is documented in [runtime-validation-report.md](runtime-validation-report.md).
+
+## Render deployment
+
+The API is configured for Render Web Services:
+
+- Build command: `npm install`
+- Start command: `npm start`
+- Health check path: `/api/health`
+- Public API URL: not deployed yet; Render will assign the `https://YOUR-BACKEND-URL.onrender.com` hostname after service creation.
+- Health URL: `https://YOUR-BACKEND-URL.onrender.com/api/health`
+
+Set these variables in the Render service dashboard; never add real values to this repository:
+
+| Variable | Required | Purpose |
+|---|---:|---|
+| `NODE_ENV` | Yes | Set to `production`; enables PostgreSQL TLS by default |
+| `DATABASE_URL` | Yes for Render | Render PostgreSQL connection URL; takes precedence over split `DB_*` settings |
+| `JWT_SECRET` | Yes | Long, randomly generated signing secret |
+| `CLIENT_URL` | Yes | Exact deployed Vercel origin, such as `https://your-app.vercel.app` |
+| `CORS_ORIGIN` | Optional | Comma-separated exact browser origins; overrides `CLIENT_URL` |
+| `PORT` | No | Assigned by Render; the application falls back to `5000` for local use |
+| `DB_SSL` | No | Set to `false` only if the database provider explicitly does not support TLS |
+| `DB_POOL_MAX` | No | Maximum PostgreSQL pool size; defaults to `10` |
+
+When `DATABASE_URL` is set, the API configures `pg` to connect through it and enables TLS in production. For local setup, the existing `DB_USER`, `DB_HOST`, `DB_NAME`, `DB_PASSWORD`, `DB_PORT`, and optional `DB_SSL` variables remain supported.
+
+Create a Render PostgreSQL instance, create the Web Service from this repository's `main` branch, add the environment variables above, and deploy. Use the database's **internal** connection URL as `DATABASE_URL` when the service and database are in the same Render region. In the Web Service Shell, with the Render URL configured as an environment variable, run `psql -f database/schema.sql` to initialize the connected database. The script is idempotent and preserves existing rows. Then verify `users`, `tasks`, the primary/unique/foreign-key/check constraints, and `tasks_user_id_idx` using the Render database tools or SQL client. Never paste connection URLs or secrets into source files, commits, tickets, or chat.
+
+After deployment, verify `https://YOUR-BACKEND-URL.onrender.com/api/health`; a healthy response includes `data.database: "connected"`. The endpoint executes `SELECT 1`, so it checks database connectivity as well as API availability.
+
+The database URL, hosted schema, and public endpoint have not been configured or verified from this repository. Complete the Render dashboard steps before considering production deployment complete.
 
 ## Response format
 
@@ -65,7 +98,7 @@ All JSON requests should include `Content-Type: application/json`. Protected end
 * Authentication: none
 * Headers/body: none
 * Success (`200`): `{ "success": true, "message": "Service is healthy", "data": { "database": "connected" } }`
-* Error: `500` if startup cannot establish database connectivity (the server does not report startup success).
+* Error: `503` if the database is unavailable; startup also fails if it cannot establish database connectivity.
 
 ### Register
 

@@ -1,6 +1,9 @@
 require('dotenv').config();
 
-const required = ['JWT_SECRET', 'DB_USER', 'DB_HOST', 'DB_NAME', 'DB_PASSWORD', 'DB_PORT'];
+const required = ['JWT_SECRET'];
+if (!process.env.DATABASE_URL) {
+  required.push('DB_USER', 'DB_HOST', 'DB_NAME', 'DB_PASSWORD', 'DB_PORT');
+}
 const missing = required.filter((key) => !process.env[key]);
 if (missing.length > 0) {
   console.error(`Missing required environment variables: ${missing.join(', ')}`);
@@ -15,11 +18,18 @@ const { checkDatabaseConnection, pool } = require('./config/db');
 const errorMiddleware = require('./middleware/errorMiddleware');
 
 const app = express();
-const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(',').map((origin) => origin.trim())
-  : 'http://localhost:3000';
+const configuredOrigins = process.env.CORS_ORIGIN || process.env.CLIENT_URL;
+const allowedOrigins = configuredOrigins
+  ? configuredOrigins.split(',').map((origin) => origin.trim()).filter(Boolean)
+  : process.env.NODE_ENV === 'production'
+    ? []
+    : ['http://localhost:3000', 'http://localhost:5173'];
 
-app.use(cors({ origin: allowedOrigins }));
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !origin || allowedOrigins.includes(origin));
+  },
+}));
 app.use(express.json({ limit: '100kb' }));
 app.get('/api/health', async (req, res, next) => {
   try {

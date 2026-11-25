@@ -1,8 +1,3 @@
-SELECT 'CREATE DATABASE taskmanager'
-WHERE NOT EXISTS (SELECT FROM pg_database WHERE datname = 'taskmanager')\gexec
-
-\connect taskmanager;
-
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   name VARCHAR(100) NOT NULL,

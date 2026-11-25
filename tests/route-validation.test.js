@@ -26,3 +26,25 @@ test('returns 404 for unknown routes', async () => {
     assert.equal(response.body.success, false);
   });
 });
+
+test('allows only configured origins for browser requests', async () => {
+  await withServer(async (baseUrl) => {
+    const allowed = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://frontend.example',
+        'access-control-request-method': 'GET',
+      },
+    });
+    const rejected = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://unexpected.example',
+        'access-control-request-method': 'GET',
+      },
+    });
+
+    assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://frontend.example');
+    assert.equal(rejected.headers.get('access-control-allow-origin'), null);
+  });
+});
