@@ -49,7 +49,7 @@ npm test
 
 The default server URL is `http://localhost:5000`. Startup succeeds only after PostgreSQL connectivity is verified.
 
-By default, development CORS permits `http://localhost:3000` and `http://localhost:5173`. The `.env.example` sets `CORS_ORIGIN` to Vite's `http://localhost:5173`; change it if your local frontend uses another origin. In production, set `CLIENT_URL` or a comma-separated `CORS_ORIGIN` list to the exact deployed frontend origins. Production does not fall back to development origins.
+Development CORS permits `http://localhost:3000` and `http://localhost:5173` in addition to configured origins. Set `CLIENT_URL` to one exact frontend origin or set comma-separated `CORS_ORIGIN` values for multiple origins. Production accepts only configured origins. Authentication uses bearer JWT headers rather than cookies, so credentialed cookies are not enabled; CORS handles `OPTIONS` preflight requests.
 
 `npm test` runs the repeatable database-independent checks. PostgreSQL integration and full CRUD verification are pending until PostgreSQL is installed and configured. The database-independent validation completed so far is documented in [runtime-validation-report.md](runtime-validation-report.md).
 
@@ -60,8 +60,9 @@ The API is configured for Render Web Services:
 - Build command: `npm install`
 - Start command: `npm start`
 - Health check path: `/api/health`
-- Public API URL: not deployed yet; Render will assign the `https://YOUR-BACKEND-URL.onrender.com` hostname after service creation.
-- Health URL: `https://YOUR-BACKEND-URL.onrender.com/api/health`
+- Public API URL: `https://task-manager-api-y8yg.onrender.com`
+- Health URL: `https://task-manager-api-y8yg.onrender.com/api/health`
+- Database probe: `https://task-manager-api-y8yg.onrender.com/test-db`
 
 Set these variables in the Render service dashboard; never add real values to this repository:
 
@@ -71,7 +72,7 @@ Set these variables in the Render service dashboard; never add real values to th
 | `DATABASE_URL` | Yes for Render | Render PostgreSQL connection URL; takes precedence over split `DB_*` settings |
 | `JWT_SECRET` | Yes | Long, randomly generated signing secret |
 | `CLIENT_URL` | Yes | Exact deployed Vercel origin, such as `https://your-app.vercel.app` |
-| `CORS_ORIGIN` | Optional | Comma-separated exact browser origins; overrides `CLIENT_URL` |
+| `CORS_ORIGIN` | Optional | Comma-separated exact browser origins; combined with `CLIENT_URL` |
 | `PORT` | No | Assigned by Render; the application falls back to `5000` for local use |
 | `DB_POOL_MAX` | No | Maximum PostgreSQL pool size; defaults to `10` |
 
@@ -81,7 +82,7 @@ Create a Render PostgreSQL instance, create the Web Service from this repository
 
 After deployment, verify `https://task-manager-api-y8yg.onrender.com/api/health`; a healthy response includes `data.database: "connected"`. The endpoint executes `SELECT 1`, so it checks database connectivity as well as API availability. `GET https://task-manager-api-y8yg.onrender.com/test-db` executes `SELECT NOW()` and returns the database timestamp on success.
 
-The deployed `/api/health` endpoint currently reports that PostgreSQL is connected, but `/test-db` returned 404 when checked because this route has not yet been deployed. Deploy these changes and then verify `/test-db`. The hosted database URL and schema cannot be inspected from this repository; confirm `DATABASE_URL` and apply the schema in Render if it has not already been initialized.
+Both `/api/health` and `/test-db` currently report success against the deployed Render service. The hosted database URL and schema cannot be inspected from this repository; confirm `DATABASE_URL` in Render and apply the schema if it has not already been initialized. Verify registration and CRUD with a test account, not production user data.
 
 ## Response format
 
@@ -180,12 +181,10 @@ Invalid JSON always returns `400`. Production responses never expose credentials
 ## GitHub preparation
 
 ```powershell
-git init
-git add .
-git commit -m "Build secure Task Manager REST API"
-git branch -M main
-git remote add origin YOUR_GITHUB_REPOSITORY_URL
-git push -u origin main
+git status
+git add server.js middleware/errorMiddleware.js package.json package-lock.json tests/route-validation.test.js tests/test-helpers.js .env.example .gitignore README.md
+git commit -m "Configure production API deployment"
+git push origin main
 ```
 
-Review `.gitignore` before publishing. Do not execute `git push` without confirming the remote and permission.
+`.env`, `.env.local`, and other `.env.*` files are ignored; `.env.example` contains placeholders only. Review staged files before committing and never commit credentials.

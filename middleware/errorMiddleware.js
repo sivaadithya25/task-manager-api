@@ -6,9 +6,12 @@ function errorMiddleware(error, req, res, next) {
   }
 
   console.error(`${req.method} ${req.path}: request failed`);
-  return res.status(error.statusCode || 500).json({
+  const statusCode = Number.isInteger(error.statusCode) && error.statusCode >= 400 && error.statusCode < 500
+    ? error.statusCode
+    : 500;
+  return res.status(statusCode).json({
     success: false,
-    message: error.statusCode ? error.message : 'Internal server error',
+    message: statusCode < 500 ? error.message : 'Internal server error',
     errors: [],
   });
 }

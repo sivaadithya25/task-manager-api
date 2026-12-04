@@ -79,6 +79,7 @@ test('allows only configured origins for browser requests', async () => {
       headers: {
         origin: 'https://frontend.example',
         'access-control-request-method': 'GET',
+        'access-control-request-headers': 'authorization,content-type',
       },
     });
     const rejected = await fetch(`${baseUrl}/api/tasks`, {
@@ -90,6 +91,26 @@ test('allows only configured origins for browser requests', async () => {
     });
 
     assert.equal(allowed.headers.get('access-control-allow-origin'), 'https://frontend.example');
+    assert.match(allowed.headers.get('access-control-allow-headers'), /authorization/i);
+    assert.match(allowed.headers.get('access-control-allow-headers'), /content-type/i);
     assert.equal(rejected.headers.get('access-control-allow-origin'), null);
+
+    const clientUrl = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'https://client.example',
+        'access-control-request-method': 'GET',
+      },
+    });
+    assert.equal(clientUrl.headers.get('access-control-allow-origin'), 'https://client.example');
+
+    const local = await fetch(`${baseUrl}/api/tasks`, {
+      method: 'OPTIONS',
+      headers: {
+        origin: 'http://localhost:5173',
+        'access-control-request-method': 'GET',
+      },
+    });
+    assert.equal(local.headers.get('access-control-allow-origin'), 'http://localhost:5173');
   });
 });

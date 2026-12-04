@@ -4,6 +4,7 @@ process.env.DB_HOST = '127.0.0.1';
 process.env.DB_NAME = 'taskmanager';
 process.env.DB_PASSWORD = 'test';
 process.env.DB_PORT = '1';
+process.env.CLIENT_URL = 'https://client.example';
 process.env.CORS_ORIGIN = 'http://localhost:5173,https://frontend.example';
 
 const app = require('../server');

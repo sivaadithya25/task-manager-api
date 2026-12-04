@@ -18,16 +18,21 @@ const { checkDatabaseConnection, pool } = require('./config/db');
 const errorMiddleware = require('./middleware/errorMiddleware');
 
 const app = express();
-const configuredOrigins = process.env.CORS_ORIGIN || process.env.CLIENT_URL;
-const allowedOrigins = configuredOrigins
-  ? configuredOrigins.split(',').map((origin) => origin.trim()).filter(Boolean)
-  : process.env.NODE_ENV === 'production'
+const configuredOrigins = [process.env.CLIENT_URL, process.env.CORS_ORIGIN]
+  .filter(Boolean)
+  .flatMap((origins) => origins.split(','))
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+const allowedOrigins = new Set([
+  ...configuredOrigins,
+  ...(process.env.NODE_ENV === 'production'
     ? []
-    : ['http://localhost:3000', 'http://localhost:5173'];
+    : ['http://localhost:3000', 'http://localhost:5173']),
+]);
 
 app.use(cors({
   origin(origin, callback) {
-    callback(null, !origin || allowedOrigins.includes(origin));
+    callback(null, !origin || allowedOrigins.has(origin));
   },
 }));
 app.use(express.json({ limit: '100kb' }));
