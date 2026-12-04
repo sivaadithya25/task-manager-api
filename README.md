@@ -73,16 +73,15 @@ Set these variables in the Render service dashboard; never add real values to th
 | `CLIENT_URL` | Yes | Exact deployed Vercel origin, such as `https://your-app.vercel.app` |
 | `CORS_ORIGIN` | Optional | Comma-separated exact browser origins; overrides `CLIENT_URL` |
 | `PORT` | No | Assigned by Render; the application falls back to `5000` for local use |
-| `DB_SSL` | No | Set to `false` only if the database provider explicitly does not support TLS |
 | `DB_POOL_MAX` | No | Maximum PostgreSQL pool size; defaults to `10` |
 
-When `DATABASE_URL` is set, the API configures `pg` to connect through it and enables TLS in production. For local setup, the existing `DB_USER`, `DB_HOST`, `DB_NAME`, `DB_PASSWORD`, `DB_PORT`, and optional `DB_SSL` variables remain supported.
+When `DATABASE_URL` is set, the API configures `pg` to connect through it and enables TLS in production. For local setup, the existing `DB_USER`, `DB_HOST`, `DB_NAME`, `DB_PASSWORD`, and `DB_PORT` variables remain supported. `DB_NAME` and other split `DB_*` settings are used only when `DATABASE_URL` is not set.
 
 Create a Render PostgreSQL instance, create the Web Service from this repository's `main` branch, add the environment variables above, and deploy. Use the database's **internal** connection URL as `DATABASE_URL` when the service and database are in the same Render region. In the Web Service Shell, with the Render URL configured as an environment variable, run `psql -f database/schema.sql` to initialize the connected database. The script is idempotent and preserves existing rows. Then verify `users`, `tasks`, the primary/unique/foreign-key/check constraints, and `tasks_user_id_idx` using the Render database tools or SQL client. Never paste connection URLs or secrets into source files, commits, tickets, or chat.
 
-After deployment, verify `https://YOUR-BACKEND-URL.onrender.com/api/health`; a healthy response includes `data.database: "connected"`. The endpoint executes `SELECT 1`, so it checks database connectivity as well as API availability.
+After deployment, verify `https://task-manager-api-y8yg.onrender.com/api/health`; a healthy response includes `data.database: "connected"`. The endpoint executes `SELECT 1`, so it checks database connectivity as well as API availability. `GET https://task-manager-api-y8yg.onrender.com/test-db` executes `SELECT NOW()` and returns the database timestamp on success.
 
-The database URL, hosted schema, and public endpoint have not been configured or verified from this repository. Complete the Render dashboard steps before considering production deployment complete.
+The deployed `/api/health` endpoint currently reports that PostgreSQL is connected, but `/test-db` returned 404 when checked because this route has not yet been deployed. Deploy these changes and then verify `/test-db`. The hosted database URL and schema cannot be inspected from this repository; confirm `DATABASE_URL` and apply the schema in Render if it has not already been initialized.
 
 ## Response format
 
@@ -99,6 +98,14 @@ All JSON requests should include `Content-Type: application/json`. Protected end
 * Headers/body: none
 * Success (`200`): `{ "success": true, "message": "Service is healthy", "data": { "database": "connected" } }`
 * Error: `503` if the database is unavailable; startup also fails if it cannot establish database connectivity.
+
+### Database connectivity test
+
+* `GET /test-db`
+* Authentication: none
+* Success (`200`): `{ "success": true, "message": "PostgreSQL Connected Successfully!", "time": "..." }`
+* Error (`503`): `{ "success": false, "message": "PostgreSQL Connection Failed" }`
+* The endpoint executes `SELECT NOW()` and does not expose database connection details.
 
 ### Register
 

@@ -2,6 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const jwt = require('jsonwebtoken');
 const { withServer, request } = require('./test-helpers');
+const { pool } = require('../config/db');
 
 const token = jwt.sign({ id: 1, email: 'test@example.com' }, 'temporary-test-secret');
 const auth = { authorization: `Bearer ${token}` };
@@ -25,6 +26,50 @@ test('returns 404 for unknown routes', async () => {
     assert.equal(response.status, 404);
     assert.equal(response.body.success, false);
   });
+});
+
+test('returns the database timestamp when PostgreSQL is available', async () => {
+  const originalQuery = pool.query;
+  const time = '2026-12-04T00:00:00.000Z';
+  pool.query = async (sql) => {
+    assert.equal(sql, 'SELECT NOW()');
+    return { rows: [{ now: time }] };
+  };
+
+  try {
+    await withServer(async (baseUrl) => {
+      const response = await request(baseUrl, '/test-db');
+      assert.equal(response.status, 200);
+      assert.deepEqual(response.body, {
+        success: true,
+        message: 'PostgreSQL Connected Successfully!',
+        time,
+      });
+    });
+  } finally {
+    pool.query = originalQuery;
+  }
+});
+
+test('returns a credential-safe error when PostgreSQL is unavailable', async () => {
+  const originalQuery = pool.query;
+  pool.query = async () => {
+    throw new Error('postgres://user:password@database.example/taskmanager');
+  };
+
+  try {
+    await withServer(async (baseUrl) => {
+      const response = await request(baseUrl, '/test-db');
+      assert.equal(response.status, 503);
+      assert.deepEqual(response.body, {
+        success: false,
+        message: 'PostgreSQL Connection Failed',
+      });
+      assert.equal(JSON.stringify(response.body).includes('password'), false);
+    });
+  } finally {
+    pool.query = originalQuery;
+  }
 });
 
 test('allows only configured origins for browser requests', async () => {

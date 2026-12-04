@@ -5,7 +5,7 @@ function errorMiddleware(error, req, res, next) {
     return res.status(400).json({ success: false, message: 'Invalid JSON request body', errors: [] });
   }
 
-  console.error(`${req.method} ${req.originalUrl}:`, error.message);
+  console.error(`${req.method} ${req.path}: request failed`);
   return res.status(error.statusCode || 500).json({
     success: false,
     message: error.statusCode ? error.message : 'Internal server error',
